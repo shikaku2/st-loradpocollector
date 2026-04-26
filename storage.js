@@ -1,7 +1,7 @@
 import { cleanPair } from './state.js';
 
 const DB_NAME = 'dpo_collector';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE = 'pairs';
 
 const pairWrittenListeners = new Set();
@@ -27,10 +27,17 @@ function openDB() {
         const req = indexedDB.open(DB_NAME, DB_VERSION);
         req.onupgradeneeded = (e) => {
             const db = e.target.result;
+            let store;
             if (!db.objectStoreNames.contains(STORE)) {
-                const store = db.createObjectStore(STORE, { autoIncrement: true });
+                store = db.createObjectStore(STORE, { autoIncrement: true });
                 store.createIndex('date', 'date', { unique: false });
                 store.createIndex('ts', 'ts', { unique: false });
+            } else {
+                store = e.target.transaction.objectStore(STORE);
+            }
+            // v2: msgKey index for scan deduplication
+            if (!store.indexNames.contains('msgKey')) {
+                store.createIndex('msgKey', 'msgKey', { unique: true });
             }
         };
         req.onsuccess = (e) => { _db = e.target.result; resolve(_db); };
@@ -80,6 +87,33 @@ export async function writePairs(pairs) {
     for (const r of records) store.add(r);
     await txComplete(tx);
     notifyListeners(records);
+}
+
+// Write a batch of pairs from a historical scan, skipping duplicates by msgKey.
+// Returns count of new records written.
+export async function writePairsBatch(pairs) {
+    if (!pairs.length) return 0;
+    const db = await openDB();
+    const date = new Date().toISOString().slice(0, 10);
+    const ts = new Date().toISOString();
+    let written = 0;
+
+    for (const pair of pairs) {
+        const clean = cleanPair(pair);
+        if (!clean.chosen || !clean.rejected || clean.chosen === clean.rejected) continue;
+        const record = { ...clean, date, ts };
+        const tx = db.transaction(STORE, 'readwrite');
+        try {
+            tx.objectStore(STORE).add(record);
+            await txComplete(tx);
+            written++;
+        } catch {
+            // unique constraint on msgKey — duplicate, skip
+        }
+    }
+
+    if (written) notifyListeners([]);
+    return written;
 }
 
 export async function getPairsByDate(date) {

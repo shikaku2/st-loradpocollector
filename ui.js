@@ -4,6 +4,7 @@ import { eventSource, event_types } from '../../../events.js';
 import { Popup, POPUP_TYPE, POPUP_RESULT } from '../../../popup.js';
 import { getDateCounts, getTotalCount, clearAllPairs, writePair } from './storage.js';
 import { exportDateAsGz, exportAllAsGz, exportDateAsLoraGz, exportAllAsLoraGz } from './export.js';
+import { scanHistory } from './scan.js';
 import { EXT_NAME, pendingCaptures, buildPrompt, getSwipes } from './state.js';
 
 // Holds the dynamically-loaded autoexport module once enabled.
@@ -91,6 +92,16 @@ export function initUI() {
                         <button id="dpo-clear-all" class="menu_button dpo-danger">Clear All Data</button>
                     </div>
                     <hr>
+                    <div class="dpo-scan-section">
+                        <div class="dpo-scan-row">
+                            <label class="dpo-days-label">Past days:</label>
+                            <input id="dpo-scan-days" type="number" class="text_pole dpo-days-input"
+                                min="0" placeholder="0 = all" value="7" />
+                            <button id="dpo-scan-btn" class="menu_button">Scan History</button>
+                        </div>
+                        <div id="dpo-scan-status" class="dpo-scan-status" style="display:none;"></div>
+                    </div>
+                    <hr>
                     <div class="dpo-autoexport-section">
                         <label class="checkbox_label">
                             <input id="dpo-autoexport-enabled" type="checkbox" />
@@ -114,6 +125,36 @@ export function initUI() {
         updateStats();
         renderDateList();
     });
+    document.getElementById('dpo-scan-btn').addEventListener('click', async () => {
+        const days = parseInt(document.getElementById('dpo-scan-days').value, 10);
+        const scanDays = isNaN(days) || days < 0 ? 7 : days;
+        const btn = document.getElementById('dpo-scan-btn');
+        const status = document.getElementById('dpo-scan-status');
+
+        btn.disabled = true;
+        btn.textContent = 'Scanning…';
+        status.style.display = '';
+        status.textContent = 'Starting…';
+
+        try {
+            const { scanned, imported } = await scanHistory(scanDays, (cur, total, label) => {
+                status.textContent = `[${cur}/${total}] ${label}`;
+            });
+            toastr.success(`Scanned ${scanned} chat${scanned !== 1 ? 's' : ''}, imported ${imported} new pair${imported !== 1 ? 's' : ''}`);
+            status.textContent = `Done — ${imported} new pair${imported !== 1 ? 's' : ''} from ${scanned} chat${scanned !== 1 ? 's' : ''}`;
+            updateStats();
+            renderDateList();
+            updateBadgeCount();
+        } catch (err) {
+            console.error('[DPO Collector] Scan error:', err);
+            toastr.error('Scan failed — check console for details');
+            status.textContent = 'Scan failed.';
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Scan History';
+        }
+    });
+
     document.getElementById('dpo-clear-all').addEventListener('click', async () => {
         const dlg = new Popup('Delete ALL captured DPO pairs? This cannot be undone.', POPUP_TYPE.CONFIRM);
         const result = await dlg.show();

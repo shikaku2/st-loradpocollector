@@ -14,6 +14,7 @@ A [SillyTavern](https://github.com/SillyTavern/SillyTavern) extension that passi
 - **Swipe capture** — when you swipe through generations and accept one, all discarded swipes become `rejected` against your accepted swipe
 - **Fan-out pairs** — multiple swipes produce multiple training pairs from a single interaction (swipe 1 vs chosen, swipe 2 vs chosen, etc.)
 - **Merge modal** — a Merge button on assistant messages lets you hand-compose a `chosen` from parts of multiple swipes
+- **History scan** — retroactively mine past chats for swipe pairs; set a day window (or 0 for all), click Scan, and it imports every multi-swipe message it hasn't seen before (re-scanning is safe — duplicates are skipped)
 - **Daily JSONL storage** — pairs are stored in IndexedDB (locally in your browser), organized by date, and persist across sessions
 - **Export DPO as .gz** — download any day's pairs (or all data) as a compressed DPO JSONL file (`prompt/chosen/rejected`)
 - **Export LoRA as .gz** — export the same data as a supervised fine-tuning JSONL (`prompt/completion`) using only the accepted responses, ready to drop into Unsloth or axolotl
@@ -54,7 +55,7 @@ Each record in the exported JSONL:
   "prompt": "SYSTEM: ...\nUSER: ...\nAssistant: ...",
   "rejected": "original model output",
   "chosen": "accepted or edited output",
-  "source": "edit_fanout|swipe_fanout|merge",
+  "source": "edit_fanout|swipe_fanout|merge|scan_swipe",
   "ts": "2025-07-21T14:32:00.000Z",
   "char": "Alastor",
   "chat_id": "jade_alastor_20250721"
@@ -81,6 +82,7 @@ The extension adds a panel under **Extensions → DPO Collector** showing:
 - Per-date list with pair counts, **Export DPO .gz** and **Export LoRA .gz** buttons per row
 - **Export All DPO (.gz)** — all pairs across all dates as a single compressed DPO JSONL
 - **Export All LoRA (.gz)** — same data serialized as SFT pairs
+- **Scan History** — set a day window (0 = all time) and click to retroactively import swipe pairs from past chats; progress is shown inline and re-scans are safe
 - **Clear All Data** — wipes the local IndexedDB (irreversible)
 
 ## Requirements
