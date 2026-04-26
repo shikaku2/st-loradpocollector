@@ -88,4 +88,4 @@ The extension adds a panel under **Extensions → DPO Collector** showing:
 ## Requirements
 
 - SillyTavern 1.12.0 or later
-- Chromium-based browser or the SillyTavern desktop app (export uses the native `CompressionStream` API)
+- Any recent modern browser for zip compression output, 2023+
